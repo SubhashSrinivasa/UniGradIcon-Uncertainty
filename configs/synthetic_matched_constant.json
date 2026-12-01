@@ -1,0 +1,17 @@
+{
+  "source": "synthetic",
+  "shape": [
+    32,
+    32,
+    32
+  ],
+  "device": "cpu",
+  "seed": 2026,
+  "scales": [
+    0.27407130664846385
+  ],
+  "sigma": 1.0,
+  "samples": 32,
+  "save_samples": 3,
+  "out": "results/synthetic_matched_constant"
+}

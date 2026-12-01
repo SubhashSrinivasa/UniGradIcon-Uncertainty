@@ -1,0 +1,11 @@
+{
+  "source": "synthetic",
+  "shape": [24, 24, 24],
+  "device": "cpu",
+  "seed": 2026,
+  "scales": [0, 1.0, 3.0],
+  "sigma": 0.5,
+  "samples": 16,
+  "save_samples": 3,
+  "out": "results/synthetic_stress"
+}

@@ -1,0 +1,12 @@
+{
+  "base_cache": "results/brain_train/base.npz",
+  "device": "mps",
+  "seed": 2026,
+  "sigma": 1.0,
+  "samples": 8,
+  "save_samples": 3,
+  "scales": [
+    0.25251421208703967
+  ],
+  "out": "results/brain_matched_constant"
+}

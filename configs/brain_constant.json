@@ -1,0 +1,18 @@
+{
+  "source": "pretrained",
+  "model": "unigradicon",
+  "checkpoint": "network_weights/unigradicon1.0/Step_2_final.trch",
+  "moving": "data/2_T1w_acpc_dc_restore_brain.nii.gz",
+  "fixed": "data/8_T1w_acpc_dc_restore_brain.nii.gz",
+  "moving_modality": "mri",
+  "fixed_modality": "mri",
+  "shape": [175, 175, 175],
+  "device": "cpu",
+  "threads": 2,
+  "seed": 2026,
+  "scales": [0, 0.25, 1.0],
+  "sigma": 1.0,
+  "samples": 8,
+  "save_samples": 3,
+  "out": "results/brain_constant"
+}

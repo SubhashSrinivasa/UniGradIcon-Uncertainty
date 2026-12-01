@@ -1,0 +1,17 @@
+{
+  "source": "synthetic",
+  "shape": [32, 32, 32],
+  "device": "cpu",
+  "seed": 2026,
+  "sigma": 1.0,
+  "initial_scale": 0.25,
+  "tau": 0.5,
+  "beta": 0.01,
+  "hidden": 8,
+  "steps": 8,
+  "noise_samples": 1,
+  "lr": 0.001,
+  "samples": 32,
+  "save_samples": 3,
+  "out": "results/synthetic_train"
+}
