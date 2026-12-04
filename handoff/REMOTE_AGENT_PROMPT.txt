@@ -1,0 +1,218 @@
+You are working in a clone of the existing unigradicon-uncertainty repository on a remote server. The user wants you to implement AND RUN the follow-up investigation included below. Proceed beyond planning, make routine choices autonomously, and preserve existing work. Read applicable AGENTS.md instructions first.
+
+STARTING STATE AND TRANSFERRED ARTIFACTS
+
+1. Read README.md, REPORT.md, source, tests, configs, and the transferred historical results before modifying anything. REPORT.md describes completed experiments on an Apple M2 using MPS, plus small CPU synthetic tests. No CUDA experiment has passed yet. Previous success on MPS does not establish CUDA correctness.
+2. Check handoff/TRANSFER_MANIFEST.json. It records the source Git commit and SHA256 hashes of every transferred artifact. Verify the file hashes before using the artifacts; a file hash checks transfer integrity, not scientific validity. Confirm your checkout matches the recorded source commit or explicitly document and inspect differences.
+3. The two original T1 MRI volumes are in data/, with their original download manifest. They are the only real images currently supplied. Do not assume a larger dataset or independent evaluation subjects exist. You do not need to acquire another dataset to complete the requested within-pair diagnostics.
+4. Use results/brain_train/base.npz as the canonical historical base for paired real-map experiments. Its keys are moving, fixed, phi0, and warped. These are already preprocessed 175^3 grid arrays; phi0 is an absolute ICON sampling map. This cache was produced by frozen uniGradICON on MPS. It is NOT a model checkpoint. The earlier artifact checks found this base map exactly equal to the earlier real constant-run base. Read its neighboring pair.json and provenance.json. Treat absolute Mac paths inside old metadata as historical paths, not server paths.
+5. results/brain_train/head.pt and predicted_scale.npz preserve the original three-step head and its predicted pre-smoothing scales. results/synthetic_train/ contains the corresponding small synthetic artifacts. Check the checkpoint schema against head.py before loading, and use safe weights-only loading where supported. The existing CLI does not implement training resume: head.pt has no optimizer or RNG state. Start the controlled comparisons from comparable fresh initialization; retain the old head as a historical reference. If adding resume, save and restore the optimizer, RNG, and experiment state explicitly.
+6. The archive includes historical JSON/CSV, logs, figures, checks and head checkpoints from results/. Bulky sampled-volume and empirical-moment NPZ files were intentionally omitted, as were redundant copies of base.npz. Their absence is expected, not corruption. Regenerate the new diagnostic samples on CUDA using documented seeds, and stream them. Do not promise identical random draws or floating-point outputs between MPS and CUDA. Old metrics/figures remain historical observations, not evidence of a successful new CUDA run.
+7. Source, configs and tests come from Git. Create a fresh Linux environment; do not copy the Mac .venv. Do not copy vendor/ or machine-specific caches. The pretrained checkpoint is not in this transfer bundle. scripts/fetch_demo.py can fetch it and verify the two transferred MRI files. Compare the downloaded checkpoint against the SHA256 recorded in results/brain_train/pair.json.
+
+SERVER BOOTSTRAP AND FIRST CHECKS
+
+- Inspect nvidia-smi, GPU visibility, free VRAM, host RAM, Python, driver, torch/torchvision versions and torch.cuda.is_available(). Do not infer availability merely from the server's name. Use the GPU assigned to this job; do not launch on other users' GPUs.
+- Inspect scripts/setup.sh before running it. requirements.lock is the historical macOS environment, not a validated Linux/CUDA lock. Build an isolated compatible CUDA-enabled environment, retaining the pinned official ICON and uniGradICON commits from setup.sh. Avoid silently replacing a working CUDA PyTorch installation with a CPU-only or incompatible build. Consult official installation documentation as needed. Record the actual server dependency versions and any setup changes separately; preserve the historical environment record.
+- Run the existing tests. Explicitly run tests/test_accelerator.py with the CUDA case selected and confirm it PASSES rather than skips. Add/run CUDA Jacobian and new diagnostic checks as needed. The current accelerator test alone is not a full-resolution memory benchmark.
+- Once dependencies are ready, an existing small CLI CUDA smoke command is:
+  .venv/bin/python -m unigradicon_uncertainty.experiment sample --source synthetic --shape 16 16 16 --scales 0 0.25 --samples 4 --save-samples 1 --device cuda --out results/followup_cuda_smoke
+  Use the actual environment's Python if named differently. Select a fresh output path if that directory already exists.
+- Benchmark a short full-resolution sampling and head-training stability run before selecting the bounded longer budget. Record timing and peak allocated/reserved CUDA memory. Start with float32 to establish a reference; explicitly document any later precision changes. Preserve 175^3 for actual pretrained experiments, use small synthetic grids for extreme stress, and never repeat the failed full-resolution CPU inference attempt.
+- CLI defaults/configs include CPU or MPS devices from old runs. Override them with the selected CUDA device and use NEW follow-up output directories. Do not overwrite historical results or regenerate REPORT.md with scripts/make_report.py; that script describes the old run. Write a separate follow-up report.
+
+IMPORTANT CACHE AND REFERENCE REQUIREMENTS
+
+The current --base-cache path supports sampling only; train currently reloads the pretrained model and recomputes phi0. Extend the training/diagnostic interface as necessary so controlled comparisons use the same canonical cached images, deterministic warp and final phi0, with detached frozen features. You may load/hash the pretrained model to verify its weights remain frozen without replacing the transferred base map. If separately benchmarking a new CUDA registration, keep its map and results distinct from the historical cached-map investigation. Never silently substitute a newly inferred CUDA map for the canonical map midway through paired comparisons.
+
+Retain the existing sampler and production objective as references. Audit their actual coordinate conventions, scale units, smoothing, loss reductions and boundary handling. Keep separate concepts distinct: manual scale s0, predicted scale s, prior tau, and measured post-smoothing spread. No clamping, rejection, per-sample rescaling, topology repair, velocity integration or different uncertainty family is authorized for this investigation.
+
+For a fair test of sensitivity to the pretrained map, compare with an identity or known translation on a comparable grid using the same perturbation fields and units where appropriate. Use small synthetic examples first. Separate inherited, introduced, and resolved events spatially rather than subtracting aggregate percentages. Report nonfinite values separately and define support/denominators explicitly. Use fixed masks, not sample-dependent exclusions. Keep image-only and KL-only ablations clearly labeled as diagnostics; preserve the original full objective as the reference.
+
+Use a documented, bounded experiment budget selected from measurements. Include CNN versus learned-global-scale controls, short objective ablations, multiple checkpoints, common evaluation noise where practical, and constants matched by final variance including smoothing boundaries. Save reproducible configs, code, tests, curves, checkpoints, event overlays and CSV/JSON measurements. Do not declare useful image-dependent uncertainty from input sensitivity or tiny numerical changes. Do not claim anatomical validation, calibration or generalization from this one pair.
+
+When finished, directly answer the seven questions in the original request below. State what actually ran, on what device/data, which checks passed, what remains unsupported, and the smallest next change supported by the results. If a real hardware/access blocker remains, document it precisely, complete independent implementation and small tests, and provide exact remaining commands; never fabricate results.
+
+ORIGINAL FOLLOW-UP REQUEST (FULL TEXT)
+The following is the user's complete investigation specification. The server-specific preparation above supplies migration context; keep the scientific scope and deliverables below.
+
+Continue the existing uniGradICON uncertainty experiment. Read REPORT.md, the implementation, configurations, and saved results first. Implement and run the investigations below; do not stop at a plan.
+
+The three questions are:
+
+1. Which folds are inherited from uniGradICON, and which are introduced by our perturbations?
+2. Which out-of-bounds sampling locations are inherited or introduced, and how do they affect the metrics?
+3. Does the uncertainty head learn useful image-dependent scales, beyond behaving like a constant scale?
+
+Leave uncertainty calibration and broader anatomical validation for a later experiment. Do not claim that improvements on the diagnostics below establish meaningful anatomical uncertainty.
+
+**Existing model and results**
+
+The pretrained uniGradICON model is frozen. We sample additive displacement perturbations around its final coordinate map:
+
+`a = s * epsilon`
+`delta_u = C(a)`
+`phi_sample = phi0 + delta_u`
+
+Here, epsilon is independent standard-normal noise, s contains three positive pre-smoothing scale maps, and C is fixed componentwise Gaussian smoothing.
+
+The head is a three-convolution CNN. Verify its actual inputs and positive scale parameterization from the code rather than assuming they match the earlier specification.
+
+The previous real MRI experiment reported:
+
+- Base folding: 0.001006%.
+- Constant pre-smoothing SD 0.25, smoothing width 1: 0.001177% folding.
+- Constant SD 1, smoothing width 1: 0.006900% folding.
+- Base out-of-bounds fraction: 1.4776%.
+- Constant SD 1 out-of-bounds fraction: 1.4895%.
+- Learned head after only three steps: final spread 0.03772002 network-grid voxels and folding 0.001182%.
+- Spread-matched constant: final spread 0.03772006 and folding 0.001184%.
+
+A synthetic stress experiment with narrower smoothing, width 0.5, produced substantial folding even with constant scales. The original head started near SD 0.25 with prior SD tau=0.5 and beta=0.01 applied to KL_mean.
+
+These were one-pair mechanics experiments, not evidence of useful uncertainty learning.
+
+**Execution environment**
+
+Inspect available hardware and software before running experiments.
+
+- Prefer the accessible remote CUDA GPU environment for longer runs.
+- If running on the Mac, use MPS for real full-resolution inference/training.
+- Do not assume that access to a remote server exists unless it is available in the current environment.
+- Inspect GPU memory and benchmark a small run before selecting the experiment budget.
+- Run the coordinate, Jacobian, sampling, and gradient checks on the selected backend.
+- CUDA was previously untested, so passing the CUDA smoke test is required before longer CUDA runs.
+- Keep pretrained inference frozen and cache final maps and deterministic warped images where practical.
+- Stream samples instead of retaining all full-resolution tensors.
+- Do not repeat the full-resolution CPU attempt that exceeded the previous laptop’s memory.
+- Preserve the official pretrained input resolution.
+
+Record the device, versions, precision, timing, and memory measurements. Do not expect identical floating-point results across different backends.
+
+**1. Investigate folding by location**
+
+Use the exact same cached base map for every paired comparison.
+
+Define a base folding mask and a folding mask for each sampled map using the same Jacobian convention, spatial support, and threshold.
+
+For each sample, count separately:
+
+- Persistent folds: folded in both base and sample.
+- Newly introduced folds: valid in the base, folded in the sample.
+- Resolved folds: folded in the base, valid in the sample.
+- Total sampled folds.
+- Nonfinite determinants, reported separately.
+
+Do not infer newly introduced folding by subtracting total folding percentages.
+
+Use consistent denominators and report both counts and percentages. Retain the original whole-grid metrics and add foreground/background breakdowns using a fixed mask. Reuse existing masks where available; otherwise document any simple mask as approximate. Do not introduce a new segmentation model.
+
+Produce overlays showing the base and newly introduced folds. Determine whether new folds concentrate near existing folds, strongly compressed regions, image boundaries, or particular anatomical regions visible in the available images.
+
+Compare constant-scale noise on:
+
+- A known identity or translation map.
+- The cached real uniGradICON map.
+
+This distinguishes sampler behavior on a valid simple map from sensitivity to the pretrained map.
+
+Run a small configurable scale/smoothing sweep, including zero noise. Keep extreme stress settings on small synthetic examples initially. Compare smoothing widths at matched final perturbation spread as well as at identical pre-smoothing scales.
+
+Do not clamp, reject, repair, or silently rescale individual samples.
+
+**2. Investigate out-of-bounds sampling**
+
+Verify the actual coordinate bounds, axis order, interpolation settings, and padding behavior from the implementation.
+
+For every sample, distinguish:
+
+- Persistent out-of-bounds locations.
+- Newly out-of-bounds locations.
+- Locations returning in bounds.
+- Total sampled out-of-bounds fraction.
+
+Report these for the base, constant-scale models, and learned head. The previous report lacked the learned-head OOB comparison.
+
+Add foreground/background and boundary-distance summaries. Use fixed evaluation masks; do not let each sample remove its own unfavorable locations from the metric.
+
+Inspect whether changes occur mainly outside the foreground or affect relevant image content.
+
+Report the existing image-mismatch metric alongside a clearly documented fixed foreground/interior diagnostic. Explain how padding contributes to the reported mismatch and whether the training objective could reward leaving the image domain.
+
+Do not change the production loss before documenting its current behavior. If you discover a bug, fix it and show before/after results separately.
+
+**3. Investigate what the scale head actually learns**
+
+First audit and document:
+
+- Exact input channels and normalization.
+- Architecture, output activation, initialization, and receptive field.
+- Coordinate and scale units.
+- Exact mismatch and KL reductions.
+- Whether any masks or padding affect the objective.
+- Whether all pretrained weights remain unchanged.
+
+Log more than the mean scale:
+
+- Per-component mean, SD, and quantiles.
+- Spatial variation within each image pair.
+- Differences between image pairs, if available.
+- Final post-smoothing spread.
+- Maps of predicted scale and their changes from initialization.
+
+Measure the separate gradient contributions from image mismatch and weighted KL. Determine whether the observed scale growth is mostly consistent with attraction toward tau, or whether the image term produces substantial spatially varying updates. Gradient magnitudes alone are not proof of useful learning.
+
+Run short diagnostic ablations:
+
+- Full objective.
+- KL-only training, which should favor the chosen prior scales.
+- Image-only training, as a diagnostic of the pressure toward scale collapse.
+
+Then run a bounded longer comparison rather than stopping at three steps. Start with a short stability check, choose a documented budget appropriate to the hardware, and save learning curves and checkpoints.
+
+Compare:
+
+A. The image-conditioned CNN head.
+B. A single trainable global scale under the same objective.
+C. A spatially constant scale matched to each evaluated head’s final spread.
+
+Optionally add three global component-specific scales if directional differences are important.
+
+Use comparable initialization, training pairs, objective settings, and evaluation noise. Evaluate at multiple checkpoints so different optimization speeds are visible.
+
+For spread matching:
+
+- Match final post-smoothing displacement variance, not simply mean(s).
+- Include the smoothing boundary convention.
+- Set the comparison scale once per condition or pair using theoretical variance or an independent calibration sample set.
+- Do not rescale each random draw.
+- Use common noise draws for paired evaluation where practical.
+
+Compare image mismatch, newly introduced folding, OOB, and spatial scale behavior at matched spread. Report variability across draws and avoid claiming a difference from tiny numerical changes.
+
+If multiple subjects are available, use subject-separated training and evaluation. If only the original pair is available, complete the within-pair diagnostics but explicitly state that cross-pair learning/generalization remains untested. Crops or augmentations of that pair do not constitute independent subjects.
+
+A head that changes with its input is not automatically useful. Look for an advantage over the global and matched-constant controls under these limited diagnostics.
+
+**Scope and deliverables**
+
+Keep the original sampler and objective as the reference during this investigation. Do not switch to residual velocities, learned smoothing, or a different uncertainty family yet.
+
+Produce:
+
+- Reproducible commands/configurations.
+- Focused tests for the new event-counting and masking diagnostics.
+- CSV/JSON results, plots, overlays, and scale maps.
+- A concise follow-up report stating what actually ran.
+
+The report must directly answer:
+
+1. How much folding is inherited, and how much is newly introduced?
+2. Does the base map make perturbations more fragile?
+3. Where does OOB occur, and does padding distort our conclusions?
+4. Does the head do more than increase a nearly constant scale toward the prior?
+5. Does it outperform a learned global scale or spread-matched constant under the measured diagnostics?
+6. Which conclusions remain unsupported?
+7. What is the smallest next change justified by the evidence?
+
+Distinguish implementation bugs, expected limitations of additive displacement sampling, and limitations of the predictor or training objective. Proceed with routine implementation choices autonomously and document them.
